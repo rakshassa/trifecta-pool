@@ -10,16 +10,20 @@ standings (PAYOUT_BY_PLACE). Within a team, the payout is split between the
 players in proportion to each player's "Player Points" on that team's report.
 A player who played for several teams is paid by each of those teams.
 
-Output:
-  1. A per-team breakdown (for team captains).
-  2. A per-person total with a per-team breakdown.
+Output (printed, and written as CSV files to --output-dir):
+  1. team_payouts.csv: per-team breakdown (for team captains).
+  2. player_payouts.csv: one row per person (alphabetical) with their total
+     and the amount earned from each team.
 
 Dependencies:
     pip install requests beautifulsoup4
 """
 
+import argparse
+import csv
 from collections import defaultdict
 from decimal import ROUND_DOWN, Decimal
+from pathlib import Path
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -48,6 +52,7 @@ PAYOUT_BY_PLACE = {
 BASE_URL = "https://lms.fargorate.com/"
 TEAM_STANDINGS_URL = BASE_URL + "PublicReport/GenerateTeamStandingsReport/{}"
 POINTS_HEADER = "Player Points"
+DEFAULT_OUTPUT_DIR = "payouts_output"
 
 
 class TeamStanding:
@@ -234,7 +239,73 @@ class PayoutReport:
         return sum(amount for _team, amount in teams)
 
 
+class CsvReportWriter:
+    """Writes the team and player payout reports as spreadsheet-friendly CSVs."""
+
+    def __init__(self, report, output_dir):
+        self.report = report
+        self.output_dir = Path(output_dir)
+
+    def write_all(self):
+        """Write both files and return their paths."""
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        return [self._write_team_file(), self._write_player_file()]
+
+    def _write_team_file(self):
+        path = self.output_dir / "team_payouts.csv"
+
+        with path.open("w", newline="", encoding="utf-8-sig") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["Place", "Team", "Team Payout", "Player", "Points", "Player Payout"])
+
+            for standing, payout, shares in self.report.team_results:
+                self._write_team_block(writer, standing, payout, shares)
+
+        return path
+
+    def _write_team_block(self, writer, standing, payout, shares):
+        total_points = sum(share.points for share in shares)
+        writer.writerow([standing.place, standing.name, f"{payout:.2f}", "TEAM TOTAL", total_points, f"{payout:.2f}"])
+
+        for share in shares:
+            writer.writerow(["", "", "", share.name, share.points, f"{share.amount:.2f}"])
+
+        writer.writerow([])
+
+    def _write_player_file(self):
+        """One row per person: total, then one column per team (in placement order)."""
+        path = self.output_dir / "player_payouts.csv"
+        teams = [standing.name for standing, _payout, _shares in self.report.team_results]
+        people = self.report.person_totals()
+
+        with path.open("w", newline="", encoding="utf-8-sig") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["Player", "Total Earned", *teams])
+
+            for name in sorted(people, key=str.casefold):
+                writer.writerow(self._player_row(name, people[name], teams))
+
+        return path
+
+    def _player_row(self, name, team_amounts, teams):
+        by_team = dict(team_amounts)
+        total = sum(by_team.values())
+        cells = [f"{by_team[team]:.2f}" if team in by_team else "" for team in teams]
+        return [name, f"{total:.2f}", *cells]
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Calculate Tuesday league payouts.")
+    parser.add_argument(
+        "--output-dir",
+        default=DEFAULT_OUTPUT_DIR,
+        help=f"Directory for the CSV files (default: {DEFAULT_OUTPUT_DIR}).",
+    )
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
     name = DIVISIONS["tuesday"]["name"]
     session = create_session()
     division_id = get_division_id(session, LEAGUE_URL, name)
@@ -245,6 +316,11 @@ def main():
     print(f"Division: {name}")
     report.print_team_report()
     report.print_person_report()
+
+    print()
+
+    for path in CsvReportWriter(report, args.output_dir).write_all():
+        print(f"Wrote {path}")
 
 
 if __name__ == "__main__":
