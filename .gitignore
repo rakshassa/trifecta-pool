@@ -219,3 +219,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Payout reports (contain player names/amounts)
+payouts_output/
