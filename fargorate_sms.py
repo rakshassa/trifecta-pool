@@ -63,7 +63,7 @@ DIVISIONS = {
             "Breaking Badly": ["+12253263682", "+12622279777"], # Justin Blanchard, Elijah Hall
             "Deepaks Team": ["+13038847881"], # Deepak Kirpalani
             "Inglorious Racksters": ["+13037170395", "+13036417862"], # Laura Orlikoff, JT Kauffman
-            "Marauders": ["+17205204243", "+13035014101"], # Abhi edake, Kyle Tjader
+            "Rack'em and Crack'em": ["+17205204243", "+13035014101"], # Abhi edake, Kyle Tjader
             "Misfits": ["+17209846521"], # Sarah Colby
             "Rack n Roll": ["+16313123793", "+19202022317"], # Rishi Singh, Dominick Pettinato
             "Rong Anglesh": ["+17202496704", "+14077198235"], # Alice Sanchez, Sandy Nitta
