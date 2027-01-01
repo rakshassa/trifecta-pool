@@ -51,7 +51,7 @@ LOCAL_TIMEZONE = ZoneInfo("America/Denver")
 #   (None = always text about the next match, however far away).
 DIVISIONS = {
     "tuesday": {
-        "name": "2026 Fall Tuesdays in Paradise",
+        "name": "2027 Winter Tuesdays in Paradise",
         "table_assignments": {
             1: [7, 8],
             2: [9, 10],
@@ -59,32 +59,33 @@ DIVISIONS = {
             4: [13, 14],
         },
         "team_phones": {
-            "What Now?": ["+13033964624"], # Dan Bergeron
-            "Skyler's Team": [],
-            "Beers on the Beach": ["+12622279777", "+17205204243", "+17202496704"], # Eli, Abhi, Alice
-            "Andrew's Team": ["+13039097055"], # Andrew Martinez
-            "Inglorious Racksters": ["+13037170395"], # Laura
-            "The Replacements": ["+17206412044"], # Jalonski
-            "Rack 'n' Roll": ["+16313123793"], # Rishi
-            "Five Guys - 6 Holes": ["+13032416058"], # Brandon Georges
+            "Andrews Team": ["+13039097055"], # Andrew Martinez
+            "Breaking Badly": ["+12253263682", "+12622279777"], # Justin Blanchard, Elijah Hall
+            "Deepaks Team": ["+13038847881"], # Deepak Kirpalani
+            "Inglorious Racksters": ["+13037170395", "+13036417862"], # Laura Orlikoff, JT Kauffman
+            "Marauders": ["+17205204243", "+13035014101"], # Abhi edake, Kyle Tjader
+            "Misfits": ["+17209846521"], # Sarah Colby
+            "Rack n Roll": ["+16313123793", "+19202022317"], # Rishi Singh, Dominick Pettinato
+            "Rong Anglesh": ["+17202496704", "+14077198235"], # Alice Sanchez, Sandy Nitta
+            "The Horse's Name was Friday": ["+17203981566", "+13037480157", "+13039814738", "+17202507724"], # Brandon Voth, Frank Damore, Nathan Rawlinson, Gabe Lundin
         },
-        "time_note": "",
+        "time_note": " Match starts at 7pm.",
         "max_days_ahead": 2,
     },
     "sunday": {
-        "name": "2026 Fall Sunday in Paradise",
+        "name": "2027 Winter Sunday in Paradise",
         "table_assignments": {
             1: [7, 8],
             2: [9, 10],
             3: [11, 12],
         },
         "team_phones": {
-            "Ball Polishers": ["+17202496704", "+13035905613", "+13036417862"], # Alice, Brandon, JT
-            "Cue the Drama": ["+12622279777", "+19854455955"], # Elijah, Bree
-            "Heavy W8's": ["+12629939737", "+15056601057"], # Isaiah, Rob
-            "Hole Rippers": ["+13193306421", "+13176267553"], # Brett, Greg
-            "Rack Wreckers": ["+14092218235", "+13035504366", "+17203981566"], # Tom, Scott, Brandon
-            "Wrong Hole": ["+12253263682"], # Justin
+            "Alices Team": ["+17202496704", "+13036417862"], # Alice Sanchez, JT Kauffman
+            "Chalk it like its Hot": ["+13176267553", "+13035905613", "+19854455955"], # Greg Wischmann, Brandon Ridder, Jennifer Cochran
+            "Fellowship of the Felt": ["+12629939737"], # Isaiah Hall
+            "Off the Rails": ["+13193306421", "+12622279777"], # Brett Colbert, Elijah Hall
+            "Rack Wreckers": ["+14092218235", "+13035504366", "+17203981566"], # Tom Lessard, Scott Lessard, Brandon Voth
+            "Wrong Hole": ["+12253263682"], # Justin Blanchard
         },
         "time_note": " Match starts at noon MST.",
         "max_days_ahead": 2,
@@ -303,16 +304,32 @@ def get_next_matches(schedule, today=None):
     return next_date, matches
 
 
+BYE_TEAM_NAME = "BYE"
+
+
+def is_bye(match):
+    """True if FargoRate lists this row as a bye (the team has no opponent)."""
+    return BYE_TEAM_NAME in (match["home"].upper(), match["away"].upper())
+
+
 def assign_tables(matches, table_assignments):
     """
-    Assign table groups to matches based on match number.
+    Assign table groups to real matches based on match number.
 
-    Raises an error rather than silently assigning incomplete data.
+    Bye rows are not numbered and get no tables. Raises an error rather than
+    silently assigning incomplete data.
     """
 
-    assigned = []
+    match_number = 0
 
-    for match_number, match in enumerate(matches, start=1):
+    for match in matches:
+        if is_bye(match):
+            match["match_number"] = None
+            match["tables"] = []
+            continue
+
+        match_number += 1
+
         if match_number not in table_assignments:
             raise RuntimeError(
                 f"No table assignment exists for match "
@@ -321,9 +338,8 @@ def assign_tables(matches, table_assignments):
 
         match["match_number"] = match_number
         match["tables"] = table_assignments[match_number]
-        assigned.append(match)
 
-    return assigned
+    return matches
 
 
 def find_team_phone_numbers(team_name, team_phones):
@@ -386,6 +402,13 @@ def build_sms_message(match, team_name, time_note=""):
         else match["home"]
     )
 
+    if is_bye(match):
+        return (
+            f"You have a bye on "
+            f"{match['date']:%A, %B} {match['date'].day}. "
+            f"No match this week."
+        )
+
     return (
         f"Your next match is "
         f"{match['date']:%A, %B} {match['date'].day} "
@@ -415,14 +438,15 @@ def notify_match(match, division):
     """Print match details and text every configured player on both teams."""
 
     print()
-    print(
-        f"Match #{match['match_number']}: "
-        f"{match['home']} vs {match['away']}"
-    )
+    label = "Bye" if is_bye(match) else f"Match #{match['match_number']}"
+    print(f"{label}: {match['home']} vs {match['away']}")
     print(f"Location: {match['location']}")
     print(f"Tables: {match['tables']}")
 
     for team_name in (match["home"], match["away"]):
+        if team_name.upper() == BYE_TEAM_NAME:
+            continue
+
         phone_numbers = find_team_phone_numbers(
             team_name,
             division["team_phones"],
