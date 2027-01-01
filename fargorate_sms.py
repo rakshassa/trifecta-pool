@@ -80,7 +80,7 @@ DIVISIONS = {
             3: [11, 12],
         },
         "team_phones": {
-            "Alices Team": ["+17202496704", "+13036417862"], # Alice Sanchez, JT Kauffman
+            "We Dem Ballz": ["+17202496704", "+13036417862"], # Alice Sanchez, JT Kauffman
             "Chalk it like its Hot": ["+13176267553", "+13035905613", "+19854455955"], # Greg Wischmann, Brandon Ridder, Jennifer Cochran
             "Fellowship of the Felt": ["+12629939737"], # Isaiah Hall
             "Off the Rails": ["+13193306421", "+12622279777"], # Brett Colbert, Elijah Hall
